@@ -6,9 +6,9 @@
 <title>Mia 陪伴後台</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#BFD3EA">
-<meta name="mia-version" content="5.3.0-測試版 5">
+<meta name="mia-version" content="5.6.0-測試版 1">
 <script id="mia-config">
-/* ===== Mia 陪伴後台 5.3.0-測試版 5：設定只要改這一段 ===== */
+/* ===== Mia 陪伴後台 5.6.0-測試版 1：設定只要改這一段 ===== */
 window.MIA_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbysIRy8D2qUnUsToIvLoIEew-NrcFW7TdZvHi9ZqsMSQUX-SOeNYZ0S8KTefu8HKJO2Ng/exec',   // 和網站 A 相同的 Apps Script 網址
   LINE_LOGIN_CHANNEL_ID: '2012624805',                                      // 和網站 A 相同的 LINE Login Channel ID
@@ -3106,6 +3106,11 @@ body.admin .en-pl { display: flex; align-items: center; gap: 8px; cursor: pointe
 /* 占卜紀錄：一般占卜只顯示 5 項 */
 .tb tr.tr-short td{color:var(--ink-2)}
 .tr-st{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* 5.6 封鎖名單 */
+.blk-tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;background:#FCE3DC;color:#A0322A;font-weight:700;font-size:11px;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.blk-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#FCE3DC;color:#A0322A;font-size:13px;line-height:1.6;font-weight:600}
+.blk-note .i,.blk-note svg{width:16px;height:16px;flex:none;margin-top:2px}
+.blk-note a{color:#A0322A;margin-left:6px;text-decoration:underline;white-space:nowrap}
 
 </style>
 </head>
@@ -6191,7 +6196,9 @@ NAV.length = 0;
 NAV.push(['今日陪伴', 'grid', ''], ['陪伴追蹤', 'heart', 'companions'], ['塔羅', 'moon', 'tarot'], ['客人', 'people', 'customers'], ['設定', 'gear', 'settings']);
 const CARE_CLIENT_TABS = [['customers', '客戶追蹤'], ['dormant', '久未回訪'], ['feedback', '反饋紀錄']];
 /* 測試紀錄（source 以 test 開頭）在名字旁加「測試」小標籤 */
-function careTestTag(b) { return b && /^test/.test(String(b.source || '')) ? ' <span class="st s-check tst-tag">測試</span>' : ''; }
+function careTestTag(b) { return (b && /^test/.test(String(b.source || '')) ? ' <span class="st s-check tst-tag">測試</span>' : '') + careBlockTag(b && (b.lineUserId || b.userId)); }
+/* 5.6 封鎖名單：名字後面的紅色小標籤（名單在 care-admin-56.js 載入） */
+function careBlockTag(uid) { const B = (typeof Admin !== 'undefined' && Admin._blk) || null; return uid && B && B.ids.has(uid) ? ' <span class="blk-tag">封鎖名單</span>' : ''; }
 const CARE_SET_TABS = [['templates', '通知訊息'], ['features', '功能開關'], ['site', '價格與網址']];
 
 Object.assign(Admin, {
@@ -6279,8 +6286,8 @@ Object.assign(Admin, {
     const jBtn = uid => uid ? `<button class="btn ghost sm" data-jr="${U.esc(uid)}">客戶旅程</button>` : '';
     const sec = (title, sub, rows, empty) => `<section class="card"><header class="ch"><h3>${title}</h3><span class="sub">${sub}</span></header><div class="cb ct-rows">${rows.length ? rows.join('') : `<p class="mnote">${empty}</p>`}</div></section>`;
     const rRows = d.reports.map(({ b, x, dd, full }) => `<div class="ct-row">${who(b.name, b.planName + '・' + U.dot(b.date).slice(5) + ' 服務', b)}<span class="ct-mid">${U.esc(full || ((x.report || {}).state === 'draft' ? '報告草稿已存' : '報告還沒開始'))}</span>${dd < 0 ? due('s-noshow', `已超過 ${-dd} 天`) : dd === 0 ? due('s-noshow', '今天要交') : due('s-check', '明天要交')}<span class="ct-acts"><a class="btn pri sm" href="#/admin/companions/${U.esc(b.bookingId)}">開啟報告</a></span></div>`);
-    const fRows = d.pend.items.map(r => `<div class="ct-row">${who(r.userName, (TAROT_CODE_KINDS[r.codeKind] || ['—'])[0] + '・' + r.code)}<span class="ct-mid">${U.tsLabel(r.doneAt || r.createdAt).slice(5)} 抽完 12 格</span>${r.codeKind === 'post' ? due('s-check', '寫進總結報告') : due(r.daysLeft != null && r.daysLeft <= 0 ? 's-noshow' : 's-dep', trDue(r))}<span class="ct-acts">${r.codeKind === 'post' && r.bookingId ? `<a class="btn pri sm" href="#/admin/companions/${U.esc(r.bookingId)}">寫解牌</a>` : `<a class="btn pri sm" href="#/admin/tarot/pending/${U.esc(r.id)}">寫解讀</a>`}</span></div>`)
-      .concat(d.soon.map(c => `<div class="ct-row">${who(c.userName || '—', '服務後・' + c.code)}<span class="ct-mid">${U.tsLabel(c.createdAt).slice(5)} 送出・還沒開始抽</span>${due('s-check', U.tsLabel(c.expiresAt).slice(5) + ' 到期')}<span class="ct-acts">${jBtn(c.userId)}<button class="btn pri sm" data-reissue="${U.esc(c.code)}">重發新代碼</button></span></div>`));
+    const fRows = d.pend.items.map(r => `<div class="ct-row">${who(r.userName, (TAROT_CODE_KINDS[r.codeKind] || ['—'])[0] + '・' + r.code, { userId: r.userId })}<span class="ct-mid">${U.tsLabel(r.doneAt || r.createdAt).slice(5)} 抽完 12 格</span>${r.codeKind === 'post' ? due('s-check', '寫進總結報告') : due(r.daysLeft != null && r.daysLeft <= 0 ? 's-noshow' : 's-dep', trDue(r))}<span class="ct-acts">${r.codeKind === 'post' && r.bookingId ? `<a class="btn pri sm" href="#/admin/companions/${U.esc(r.bookingId)}">寫解牌</a>` : `<a class="btn pri sm" href="#/admin/tarot/pending/${U.esc(r.id)}">寫解讀</a>`}</span></div>`)
+      .concat(d.soon.map(c => `<div class="ct-row">${who(c.userName || '—', '服務後・' + c.code, { userId: c.userId })}<span class="ct-mid">${U.tsLabel(c.createdAt).slice(5)} 送出・還沒開始抽</span>${due('s-check', U.tsLabel(c.expiresAt).slice(5) + ' 到期')}<span class="ct-acts">${jBtn(c.userId)}<button class="btn pri sm" data-reissue="${U.esc(c.code)}">重發新代碼</button></span></div>`));
     const cRows = d.careTodo.map(c => `<div class="ct-row ${c.doneAt ? 'done' : ''}">${who(c.b.name, c.b.planName + '・' + U.dot(c.b.date).slice(5) + ' 服務', c.b)}<span class="ct-mid">${U.esc(c.label)}${c.k === '7d' ? '（全能量代碼 20:00 自動傳）' : ''}</span>${c.doneAt ? due('s-full', c.doneAt.slice(11, 16) + ' 已關心') : c.due < T ? due('s-noshow', U.diffDays(c.due, T) === 1 ? '昨天沒按' : U.dot(c.due).slice(5) + ' 沒按') : due('s-check', '今天')}<span class="ct-acts">${jBtn(c.b.lineUserId)}${c.doneAt ? '' : `<button class="btn pri sm" data-care="${U.esc(c.b.bookingId)}" data-k="${c.k}" data-l="${U.esc(c.label)}" data-u="${U.esc(c.b.lineUserId || '')}">已關心</button>`}</span></div>`);
     const uRows = d.unack.map(x => { const b = x.booking, r = x.report; return `<div class="ct-row">${who(b.name, b.planName + '・' + U.dot(b.date).slice(5) + ' 服務', b)}<span class="ct-mid">${U.tsLabel(r.sentAt).slice(5)} 發送${r.openedAt ? '・已開啟' : '・還沒開啟'}${r.remindedAt ? '・' + U.tsLabel(r.remindedAt).slice(5) + ' 已自動提醒' : ''}</span>${due('s-check', U.diffDays(r.sentAt.slice(0, 10), T) + ' 天未確認')}<span class="ct-acts">${jBtn(b.lineUserId)}<a class="btn ghost sm" href="#/admin/companions/${U.esc(b.bookingId)}">看紀錄</a></span></div>`; });
     const html = this.shell({ title: '今日陪伴', sub: U.dateLabel(T) }, `
@@ -6315,8 +6322,8 @@ Object.assign(Admin, {
     const c = x.customer || {}, S = x.stats || {}, name = c.name || c.displayName || '—';
     const KIND = { booking: '預約', done: '服務完成', event: '課程活動', tarot: '占卜', report: '總結報告', code: '代碼', note: '備註', care: '關心' };
     const tl = (x.timeline || []).map(t => `<li class="jr-${U.esc(t.kind)}"><span class="tm num">${U.tsLabel(t.ts).slice(0, 16)}</span><span class="jr-dot"></span><span class="jr-tx"><b>${U.esc(t.title)}</b>${t.sub ? `<small>${U.esc(t.sub)}</small>` : ''}</span><span class="jr-site s${U.esc(t.site || 'B')}">${U.esc(t.site || '')}</span></li>`).join('');
-    AUI.drawer(`<header class="dw-h">${AUI.avatar(name, 'lg')}<div><h3>${U.esc(name)}</h3><small>LINE：${U.esc(c.displayName || '—')}・${c.isFriend ? '好友' : '非好友'}${c.firstSeenAt ? '・第一次 <span class="num">' + U.esc(c.firstSeenAt.slice(0, 10)) + '</span>' : ''}</small></div><button class="ib" data-dwx aria-label="關閉">${ic('x')}</button></header>
-      <div class="dw-b">
+    AUI.drawer(`<header class="dw-h">${AUI.avatar(name, 'lg')}<div><h3>${U.esc(name)}${careBlockTag(uid)}</h3><small>LINE：${U.esc(c.displayName || '—')}・${c.isFriend ? '好友' : '非好友'}${c.firstSeenAt ? '・第一次 <span class="num">' + U.esc(c.firstSeenAt.slice(0, 10)) + '</span>' : ''}</small></div><button class="ib" data-dwx aria-label="關閉">${ic('x')}</button></header>
+      <div class="dw-b">${careBlockNote(uid)}
         <section class="dw-card"><div class="jr-st"><span><small>預約</small><b class="num">${S.bookings || 0}</b></span><span><small>課程與活動</small><b class="num">${S.events || 0}</b></span><span><small>占卜</small><b class="num">${S.readings || 0}</b></span><span><small>累計消費</small><b class="num">${U.money(S.amount || 0)}</b></span></div></section>
         <section class="dw-card"><h4>跟進備註</h4><div class="jr-nb"><label class="sr" for="jr-n">跟進備註</label><textarea class="inp" id="jr-n" rows="2" maxlength="500" placeholder="例如：下次想談工作轉換"></textarea><button class="btn pri sm" data-nadd>新增備註</button></div>
           ${(x.notes || []).length ? `<ul class="jr-notes">${x.notes.map(n => `<li><span>${U.esc(n.text)}<small class="num">${U.tsLabel(n.createdAt).slice(5)}・${U.esc(n.createdBy || 'Mia')}</small></span><button class="ib" data-ndel="${U.esc(n.noteId)}" aria-label="刪除備註">${ic('x')}</button></li>`).join('')}</ul>` : ''}</section>
@@ -6352,7 +6359,7 @@ Object.assign(Admin, {
     const F = this._ccF || (this._ccF = { q: '', filter: 'all', page: 1, pageSize: 30 });
     const x = await api.call('adminGetCustomers', { q: F.q, filter: F.filter, sort: '-lastActivityAt', page: F.page, pageSize: F.pageSize });
     const C = x.counts || {};
-    const rows = (x.customers || []).map(c => `<tr class="tr-row" data-u="${U.esc(c.lineUserId)}" tabindex="0"><td class="c-who">${AUI.avatar(c.name || c.displayName, 'sm')}<span><b>${U.esc(c.name || c.displayName || '—')}</b><small>LINE：${U.esc(c.displayName || '—')}</small></span></td>
+    const rows = (x.customers || []).map(c => `<tr class="tr-row" data-u="${U.esc(c.lineUserId)}" tabindex="0"><td class="c-who">${AUI.avatar(c.name || c.displayName, 'sm')}<span><b>${U.esc(c.name || c.displayName || '—')}${careBlockTag(c.lineUserId)}</b><small>LINE：${U.esc(c.displayName || '—')}</small></span></td>
       <td class="num">${c.bookingsCount || 0} 筆${c.completedCount ? `・完成 ${c.completedCount}` : ''}</td>
       <td>${c.lastBooking ? `<span class="num">${U.dot(c.lastBooking.date).slice(5)}</span> <span class="st ${c.lastBooking.statusClass}">${U.esc(c.lastBooking.statusLabel)}</span>` : '<span class="muted">沒有預約</span>'}</td>
       <td class="num">${c.lastActivityAt ? U.tsLabel(c.lastActivityAt).slice(5) : '—'}</td>
@@ -6381,7 +6388,7 @@ Object.assign(Admin, {
     const bars = list => { const mx = Math.max(1, ...list.map(b => b.n)); return `<div class="dm-bars">${list.map(b => `<div class="dm-br"><span>${U.esc(b.label)}</span><span class="dm-trk"><span style="width:${Math.round(b.n / mx * 100)}%"></span></span><b class="num">${b.n}</b></div>`).join('')}</div>`; };
     const TP = { booking: ['諮詢', 'dm-t1'], event: ['課程活動', 'dm-t2'] };
     const canGift = c => (this._feat || {}).tarot && c.isFriend && !c.blocked;
-    const rows = (x.items || []).map(c => `<tr class="tr-row" data-u="${U.esc(c.lineUserId)}"><td class="c-who"><span><b>${U.esc(c.name || c.displayName)}</b>${c.note ? `<small>跟進：${U.esc(typeof c.note === 'string' ? c.note : c.note.text || '')}</small>` : ''}</span></td>
+    const rows = (x.items || []).map(c => `<tr class="tr-row" data-u="${U.esc(c.lineUserId)}"><td class="c-who"><span><b>${U.esc(c.name || c.displayName)}${careBlockTag(c.lineUserId)}</b>${c.note ? `<small>跟進：${U.esc(typeof c.note === 'string' ? c.note : c.note.text || '')}</small>` : ''}</span></td>
       <td><span class="dm-tp ${(TP[c.lastType] || [])[1] || ''}">${(TP[c.lastType] || [c.lastType])[0]}</span> ${U.esc(c.lastLabel || '')}<small class="num">${U.dot(c.lastDate)}</small></td>
       <td class="num">${c.monthsSince} 個月</td><td class="num">${c.count} 次・${U.money(c.amount)}</td>
       <td>${c.lastReading ? `<span class="num">${U.dot(c.lastReading.date).slice(5)}</span> ${U.esc(c.lastReading.spread || '')}${c.lastReading.recent ? ' <span class="st s-full">30 天內</span>' : ''}` : '<span class="muted">—</span>'}</td>
@@ -6567,8 +6574,8 @@ Object.assign(Admin, {
     const st = r => r.spread === 'full' ? `<span class="st ${(TR_READ_ST[r.status] || [])[1] || ''}">${(TR_READ_ST[r.status] || [r.status])[0]}</span>` : r.booked ? '<span class="st s-full">已預約療癒</span>' : '';
     const keep = x.keepHours || 24;
     const row = r => short(r)
-      ? `<tr class="tr-short"><td class="num">${U.tsLabel(r.createdAt).slice(5)}</td><td><b>${U.esc(r.userName || r.name || '—')}</b></td><td>${U.esc(TAROT_TOPICS[r.topic] || '—')}</td><td class="tr-q"><span>${U.esc(r.question || '')}</span></td><td>${U.esc(CARE_ID_L[r.identity] || '—')}</td><td></td></tr>`
-      : `<tr class="tr-row" data-rid="${U.esc(r.id)}" tabindex="0"><td class="num">${U.tsLabel(r.createdAt).slice(5)}<small>${U.esc(r.id)}</small></td><td><b>${U.esc(r.userName)}</b></td><td>${r.spread === 'full' ? '全能量檢測' : U.esc(TAROT_TOPICS[r.topic] || '')}</td><td class="tr-q">${r.spread === 'full' ? `<small>代碼 ${U.esc(r.code)}・${(TAROT_CODE_KINDS[r.codeKind] || ['—'])[0]}</small>` : `<span>${U.esc(r.question)}</span><small>${U.esc((TAROT_SPREADS[r.spread] || {}).n || '')}</small>`}</td><td>${r.spread === 'full' ? '' : U.esc(CARE_ID_L[r.identity] || '—')}</td><td><span class="tr-st">${cards(r)}${st(r)}</span></td></tr>`;
+      ? `<tr class="tr-short"><td class="num">${U.tsLabel(r.createdAt).slice(5)}</td><td><b>${U.esc(r.userName || r.name || '—')}${careBlockTag(r.userId)}</b></td><td>${U.esc(TAROT_TOPICS[r.topic] || '—')}</td><td class="tr-q"><span>${U.esc(r.question || '')}</span></td><td>${U.esc(CARE_ID_L[r.identity] || '—')}</td><td></td></tr>`
+      : `<tr class="tr-row" data-rid="${U.esc(r.id)}" tabindex="0"><td class="num">${U.tsLabel(r.createdAt).slice(5)}<small>${U.esc(r.id)}</small></td><td><b>${U.esc(r.userName)}${careBlockTag(r.userId)}</b></td><td>${r.spread === 'full' ? '全能量檢測' : U.esc(TAROT_TOPICS[r.topic] || '')}</td><td class="tr-q">${r.spread === 'full' ? `<small>代碼 ${U.esc(r.code)}・${(TAROT_CODE_KINDS[r.codeKind] || ['—'])[0]}</small>` : `<span>${U.esc(r.question)}</span><small>${U.esc((TAROT_SPREADS[r.spread] || {}).n || '')}</small>`}</td><td>${r.spread === 'full' ? '' : U.esc(CARE_ID_L[r.identity] || '—')}</td><td><span class="tr-st">${cards(r)}${st(r)}</span></td></tr>`;
     const html = this.shell({ title: '塔羅', sub: `共 ${x.total} 筆・一般占卜 ${keep} 小時後只保留主題、問題、身分、好友、時間；全能量與帶去預約的完整保留` }, `
       <section class="card flush"><header class="ch tr-fil">
         <div class="seg sm">${[['', '全部'], ['full', '全能量']].map(([k, l]) => `<button class="${F.spread === k ? 'on' : ''}" data-sp="${k}">${l}</button>`).join('')}</div>
@@ -6585,6 +6592,35 @@ Object.assign(Admin, {
     });
   }
 });
+
+/* ===== 陪伴後台 5.6：封鎖名單（只看、不編輯；新增、備註、解除都在預約後台） ===== */
+const CARE_BLOCK_URL = (CFG.MAIN_URL || 'https://psnw0925-creator.github.io/mia-booking/') + 'admin.html#/admin/blocklist';
+Object.assign(Admin, {
+  /* 進陪伴後台時讀一次名單，快取 5 分鐘；後端還沒更新（沒有這個動作）就當作沒有名單 */
+  async loadBlock(force) {
+    if (!force && this._blk && Date.now() - this._blkAt < 300000) return this._blk;
+    try {
+      const x = await api.call('adminGetBlocklist');
+      const map = {}; (x.items || []).forEach(it => { if (it.lineUserId) map[it.lineUserId] = it; });
+      this._blk = { ids: new Set((x.ids || Object.keys(map)).filter(Boolean)), map };
+    } catch (e) { if (!this._blk) this._blk = { ids: new Set(), map: {} }; }
+    this._blkAt = Date.now(); return this._blk;
+  }
+});
+/* 客人明細（客戶旅程）最上面的紅色提示 */
+function careBlockNote(uid) {
+  const B = Admin._blk; if (!uid || !B || !B.ids.has(uid)) return '';
+  const it = B.map[uid] || {};
+  const meta = [it.blockedAt ? U.dot(String(it.blockedAt).slice(0, 10)) : '', it.sourceLabel || ({ game: '小遊戲違規', manual: '手動' }[it.source] || '')].filter(Boolean).join('・');
+  return `<p class="blk-note">${ic('bell')}<span>這位客人在封鎖名單${meta ? `（${U.esc(meta)}）` : ''}。已存在的服務照常進行。<a href="${CARE_BLOCK_URL}" target="_blank" rel="noopener">查看封鎖名單 ›</a></span></p>`;
+}
+(() => {
+  const _route = Admin.route;
+  Admin.route = async function (h, root) {
+    if (Session.token() && AUI.path()[1] !== 'login') await this.loadBlock();
+    return _route.call(this, h, root);
+  };
+})();
 
 boot();
 

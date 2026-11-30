@@ -6,13 +6,13 @@
 <title>Mia 陪伴・Mia Tarot 塔羅療癒</title>
 <meta name="description" content="Mia Tarot：每日一抽、塔羅牌陣與全能量檢測；療癒服務後的陪伴與總結報告。">
 <meta name="theme-color" content="#F5EEDF">
-<meta name="mia-version" content="5.3.0-測試版 5">
+<meta name="mia-version" content="5.6.0-測試版 1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.45' stop-color='%23C4DAF3'/%3E%3Cstop offset='1' stop-color='%2356709F'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='13' fill='url(%23g)'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap">
 <script>
-/* ===== Mia 陪伴 5.3.0-測試版 5：設定只要改這一段 ===== */
+/* ===== Mia 陪伴 5.6.0-測試版 1：設定只要改這一段 ===== */
 window.MIA_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbysIRy8D2qUnUsToIvLoIEew-NrcFW7TdZvHi9ZqsMSQUX-SOeNYZ0S8KTefu8HKJO2Ng/exec',   // 和網站 A 相同的 Apps Script 網址
   LINE_LOGIN_CHANNEL_ID: '2012624805',                           // 和網站 A 相同的 LINE Login Channel ID
@@ -497,6 +497,11 @@ button.hm-card{cursor:pointer}
 /* 11.28 AI 區塊在上、金句小卡在下 */
 .ai-box + .c{margin-top:6px}
 .c + .rd-solo{margin-top:16px}
+/* 5.6 封鎖名單：整站只顯示一張卡 */
+.blk-card{margin:22vh auto 0;max-width:340px;padding:30px 22px;border-radius:18px;background:rgba(255,255,255,.88);border:1px solid #fff;box-shadow:0 10px 28px -16px rgba(31,61,120,.35);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.blk-card p{margin:0;font-family:var(--serif);font-size:17px;color:#33384F}
+.blk-ico{width:48px;height:48px;border-radius:50%;background:#EEF3FA;position:relative}
+.blk-ico:after{content:"";position:absolute;inset:15px;border-radius:50%;border:2px solid #9AA8BF}
 
 </style>
 </head>
@@ -1012,6 +1017,7 @@ const api = {
     } catch (e) {
       if (!(e instanceof ApiError)) e = new ApiError('INTERNAL', '無法連線，請稍後再試');
       if (['AUTH_EXPIRED', 'AUTH_INVALID', 'AUTH_REQUIRED'].includes(e.code)) { Session.clear(); }
+      if (e.code === 'BRAND_BLOCKED') App.markBlocked();   /* 5.6 封鎖名單：寫回登入資料，整站改顯示提示卡 */
       throw e;
     }
   }
@@ -1095,7 +1101,7 @@ function login(returnHash) {
   if (IS_DEMO) {
     return modal({
       title: '展示登入', cancel: '取消',
-      html: `<p class="muted">展示模式不會連線 LINE，選一個身分就能體驗完整流程。</p><div class="demo-pick"><button data-uid="Udemo-customer"><span class="av">映</span><span><b>陳映彤</b><small>做過療癒服務的客人（有我的陪伴）</small></span></button><button data-uid="Udemo-friend"><span class="av">小</span><span><b>林小晴</b><small>只加好友的一般好友（只用塔羅）</small></span></button><button data-uid="Udemo-admin"><span class="av">M</span><span><b>Mia（你自己）</b><small>流程測試用：陪伴後台建立的測試紀錄會出現在這裡</small></span></button>${Session.user() ? '<button data-out><span class="av">✕</span><span><b>登出</b><small>回到未登入的樣子</small></span></button>' : ''}</div>`,
+      html: `<p class="muted">展示模式不會連線 LINE，選一個身分就能體驗完整流程。</p><div class="demo-pick"><button data-uid="Udemo-customer"><span class="av">映</span><span><b>陳映彤</b><small>做過療癒服務的客人（有我的陪伴）</small></span></button><button data-uid="Udemo-friend"><span class="av">小</span><span><b>林小晴</b><small>只加好友的一般好友（只用塔羅）</small></span></button><button data-uid="Udemo-blocked"><span class="av">安</span><span><b>王小安</b><small>在封鎖名單的帳號（看封鎖畫面）</small></span></button><button data-uid="Udemo-admin"><span class="av">M</span><span><b>Mia（你自己）</b><small>流程測試用：陪伴後台建立的測試紀錄會出現在這裡</small></span></button>${Session.user() ? '<button data-out><span class="av">✕</span><span><b>登出</b><small>回到未登入的樣子</small></span></button>' : ''}</div>`,
       onOpen(sc, close) {
         sc.querySelectorAll('[data-uid]').forEach(b => b.addEventListener('click', async () => { try { const r = await MOCK.call('demoLogin', { lineUserId: b.dataset.uid }); Session.set({ token: r.token, user: r.user, expiresAt: r.expiresAt }); close(true); await App.loadHome(); App.route(); } catch (e) { errToast(e); } }));
         const o = sc.querySelector('[data-out]'); if (o) o.addEventListener('click', async () => { Session.clear(); close(true); await App.loadHome(); App.route(); });
@@ -1119,20 +1125,27 @@ const App = {
   home: null,
   go(h) { if (location.hash === h) this.route(); else location.hash = h; },
   care: null,   /* 網站 B：我的陪伴（只有完成療癒服務的客人才有資料） */
+  /* 5.6 封鎖名單：被封鎖的人只看到「這個帳號目前無法使用。」；陪伴中的服務（我的陪伴、總結報告、服務後代碼的全能量）照常 */
+  isBlocked() { const u = Session.user(); return !!(u && (u.brandBlocked || (this.home && this.home.blocked))); },
+  markBlocked() {
+    const s = Session.get(); if (s && s.user && !s.user.brandBlocked) { s.user.brandBlocked = true; Session.set(s); }
+    if (this.home) this.home.blocked = true;
+    clearTimeout(this._bt); this._bt = setTimeout(() => this.route(), 0);
+  },
   hasCare() { return !!(Session.user() && this.care && this.care.items && this.care.items.length); },
   async loadCare() {
     if (!Session.token()) { this.care = null; return; }
     try { this.care = await api.call('getMyCompanion', {}); } catch (e) { if (!Session.token()) this.care = null; }
   },
   async loadHome() {
-    const h = api.call('tarotHome', {}).then(x => { this.home = x; applyCards(x.overrides); }).catch(() => { this.home = this.home || { plan: null, used: [] }; });
+    const h = api.call('tarotHome', {}).then(x => { this.home = x; applyCards(x.overrides); if (x && x.blocked) { const s = Session.get(); if (s && s.user && !s.user.brandBlocked) { s.user.brandBlocked = true; Session.set(s); } } }).catch(() => { this.home = this.home || { plan: null, used: [] }; });
     await Promise.all([h, this.loadCare()]);
   },
   header(on) {
     const u = Session.user();
     const a = (h, l, k, c) => `<a href="${h}" class="${on === k ? 'on' : ''} ${c || ''}">${l}</a>`;
     return `<header class="hd"><div class="wrap"><a class="logo" href="#/" aria-label="Mia Tarot 首頁"><span class="pearl"></span><span><b>Mia Tarot</b></span><small>塔羅療癒</small></a>${IS_DEMO ? '<span class="demo-tag">展示模式</span>' : ''}
-      <nav>${App.hasCare() ? a('#/companion', '我的陪伴', 'companion', 'cmp') : ''}${a('#/records', '我的紀錄', 'records')}${u ? `<span class="av" title="${esc(uName(u))}"${IS_DEMO ? ' data-login role="button" tabindex="0" style="cursor:pointer"' : ''}>${uPic(u) ? `<img src="${esc(uPic(u))}" alt="">` : esc((uName(u) || '我').slice(0, 1))}</span>` : `<a href="#" data-login>登入</a>`}</nav></div></header>`;
+      <nav>${App.hasCare() ? a('#/companion', '我的陪伴', 'companion', 'cmp') : ''}${App.isBlocked() ? '' : a('#/records', '我的紀錄', 'records')}${u ? `<span class="av" title="${esc(uName(u))}"${IS_DEMO ? ' data-login role="button" tabindex="0" style="cursor:pointer"' : ''}>${uPic(u) ? `<img src="${esc(uPic(u))}" alt="">` : esc((uName(u) || '我').slice(0, 1))}</span>` : `<a href="#" data-login>登入</a>`}</nav></div></header>`;
   },
   footer() {
     return `<footer class="ft">本站占卜不使用逆位，所有牌都以正位解讀。<br>占卜內容僅供自我探索參考，不取代醫療、法律或財務等專業建議。<br>你的問題會保存在 Mia 的預約系統，只用於提供服務；一般占卜的結果會陪你 24 小時。<br><a href="${MAIN}">回到 Mia 客製化療癒服務</a>${lineOA() ? `・<a href="${lineOA()}" target="_blank" rel="noopener">加入 Mia 官方 LINE</a>` : ''}</footer>`;
@@ -1153,8 +1166,10 @@ const App = {
     const seg = path.split('/').filter(Boolean);
     window.scrollTo(0, 0);
     try {
+      if (this.isBlocked() && !App.hasCare() && ['companion', 'report'].includes(seg[0])) return Pages.blocked();
       if (seg[0] === 'companion') return Care.companion();   /* 我的陪伴、總結報告不受塔羅開關影響 */
       if (seg[0] === 'report') return Care.report(decodeURIComponent(seg[1] || ''));
+      if (this.isBlocked() && !(seg[0] === 'full' && App.hasCare() && !['buy', 'order'].includes(seg[1]))) return Pages.blocked();
       if (App.home && App.home.open === false) return Pages.soon();   /* 後台還沒開放塔羅網站 */
       if (!seg.length) return Pages.home();
       switch (seg[0]) {
@@ -1177,6 +1192,11 @@ const App = {
 
 /* ===================== Pages ===================== */
 const Pages = {
+  /* 5.6 被封鎖：置中一張卡，不寫原因、沒有按鈕（有陪伴中的服務時，上方選單保留「我的陪伴」） */
+  blocked() {
+    const msg = (App.home && App.home.blockedMessage) || '這個帳號目前無法使用。';
+    App.mount(`<div class="wrap"><section class="blk-card" role="status"><span class="blk-ico" aria-hidden="true"></span><p>${esc(msg)}</p></section></div>`, '');
+  },
   soon() {
     App.mount(`<div class="wrap"><section class="hero"><h1>Mia Tarot</h1><p>讓牌陪你，看見此刻的自己</p></section>
       <section class="card gate"><span class="pearl"></span><h2 class="h2">塔羅網站即將開放</h2><p>每日一抽、塔羅牌陣與全能量檢測正在準備中，開放後會在這裡和你見面。</p>
